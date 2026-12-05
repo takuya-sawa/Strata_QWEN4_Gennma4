@@ -55,9 +55,7 @@ namespace {
 
 constexpr int HD = 256;
 constexpr int G = 12;
-static_assert(HD == strata::core::kCompiledGeometry.head_dim &&
-              G == strata::core::kCompiledGeometry.n_head / strata::core::kCompiledGeometry.n_head_kv,
-              "qsa_pattn is compiled for core/geometry.hpp");
+// A model of another shape (q4_lite: 16:2 heads, G = 8) is declined at run time in qsa_pattn_batch_any_arch; the usual attention runs.
 constexpr int CHUNK = 64;
 constexpr int THREADS = 256;
 constexpr int WARPS = THREADS / 32;

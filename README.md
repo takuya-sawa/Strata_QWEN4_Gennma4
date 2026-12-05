@@ -31,7 +31,7 @@ This is a fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) (0.2.16)
 
 - **Pictures work.** Unsloth's `mmproj-F16.gguf` (Qwen3-VL merger, 27-layer ViT) is read by Strata's own picture reader, built for `sm_120`. On the CPU it needs no VRAM. Checked by hand with shapes, Japanese text and amounts, a bar chart, a 1024x1024 picture, two pictures in one request and a follow-up question on the same picture.
 - **Text works** through the OpenAI-compatible API on `127.0.0.1`, with the model's reasoning and Japanese answers.
-- **What was added:** the CMake preset `q4lite-sm120` (the `q4_lite` shape engine for `sm_120`), and a `{% generation %}` tag in the server's chat-template reader, which Qwen4's template needs.
+- **What was added:** the CMake presets `q4lite-sm120` (the `q4_lite` shape engine for `sm_120`) and `q4lite-sm61` (GTX 10 series, **built but not run yet**), a `{% generation %}` tag in the server's chat-template reader, which Qwen4's template needs, and a build fix so the Pascal attention kernel does not stop other shapes.
 - **Limits:** the MTP draft block is dropped, a few small projections are rounded to BF16, only `UD-Q4_K_M` on one card was run, and only synthetic pictures were tried.
 
 Steps, config, numbers and limits: **[docs/QWEN4_RTX50.md](docs/QWEN4_RTX50.md)**.

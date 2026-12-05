@@ -58,6 +58,24 @@
       }
     },
     {
+      "name": "q4lite-sm61",
+      "displayName": "q4_lite engine (Qwen4-35B-A3B) for GTX 10 series (sm_61, experimental)",
+      "description": "Pascal needs a CUDA 12.x toolkit (CUDA 13 cannot compile for it): set CUDA_PATH to it, or pass -DCMAKE_CUDA_COMPILER=<12.x>/bin/nvcc.exe -DCUDAToolkit_ROOT=<12.x>. Run from an x64 Native Tools prompt. Builds ../build-q4lite-sm61/strata.exe.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../build-q4lite-sm61",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "STRATA_GEOMETRY": "q4_lite",
+        "STRATA_ENABLE_CUDA": "ON",
+        "STRATA_BUILD_TESTS": "OFF",
+        "STRATA_NATIVE_EXPERTS": "ON",
+        "STRATA_PORTABLE": "ON",
+        "STRATA_Q6K_EXPERTS": "ON",
+        "STRATA_EXPERIMENTAL_SM60": "ON",
+        "CMAKE_CUDA_ARCHITECTURES": "61-real;61-virtual"
+      }
+    },
+    {
       "name": "hip-compile",
       "displayName": "HIP compile-only (the release flags of packaging/build_hip_linux.sh, no tests)",
       "description": "Builds the strata target for gfx1100 and gfx1201 with ROCm's hipcc. ggml is the vendored third_party/strata-ggml (-DSTRATA_GGML_DIR=<llama.cpp checkout> overrides it); if hipcc is not on PATH pass -DCMAKE_HIP_COMPILER=<rocm>/llvm/bin/clang++.",
@@ -78,6 +96,7 @@
     { "name": "cpu-check-native", "configurePreset": "cpu-check-native", "jobs": 0 },
     { "name": "cuda-compile", "configurePreset": "cuda-compile", "targets": ["strata"], "jobs": 0 },
     { "name": "q4lite-sm120", "configurePreset": "q4lite-sm120", "targets": ["strata"], "jobs": 0 },
+    { "name": "q4lite-sm61", "configurePreset": "q4lite-sm61", "targets": ["strata"], "jobs": 0 },
     { "name": "hip-compile", "configurePreset": "hip-compile", "targets": ["strata"], "jobs": 0 }
   ],
   "testPresets": [

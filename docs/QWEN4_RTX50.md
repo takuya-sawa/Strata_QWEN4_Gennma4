@@ -104,6 +104,23 @@ The first start takes one to three minutes while the experts load; the PC can be
 
 `"gpu": true` in `vision` runs the picture reader on the card instead of the CPU. It is faster and takes about 0.9 GiB of VRAM from the expert cache.
 
+## GTX 10 series (Pascal, `sm_61`): build preset only, not run yet
+
+Strata's older-card support ([OLDER_GPUS.md](OLDER_GPUS.md)) covers Pascal with a CUDA 12.x engine built with `STRATA_EXPERIMENTAL_SM60=ON`; CUDA 13 cannot compile for it. This fork adds the preset `q4lite-sm61` for the `q4_lite` shape. **It was built (CUDA 12.9.1, Windows) but has not been run on a GTX 10 card.** Nothing here is measured on Pascal.
+
+```sh
+# Linux; on Windows use an x64 Native Tools prompt and a CUDA 12.x toolkit
+cd engine
+cmake --preset q4lite-sm61 -DCMAKE_CUDA_COMPILER=/usr/local/cuda-12.9/bin/nvcc -DCUDAToolkit_ROOT=/usr/local/cuda-12.9
+cmake --build --preset q4lite-sm61            # -> build-q4lite-sm61/strata
+```
+
+- `strata --geometry` must print `q4_lite`. The engine needs the CUDA 12 runtime and cuBLAS beside it (`cudart64_12`, `cublas64_12`, `cublasLt64_12` on Windows).
+- Build the picture reader without CUDA for these cards: `-DSTRATA_VISION_CUDA=OFF` in the `terminal/tools/vision` command of step 3. It reads pictures on the CPU and needs no CUDA DLLs.
+- `qsa_pattn.cu` no longer stops the build for a shape other than Flash-Next's. That kernel (`STRATA_PATTN_SM60=1`, off by default) is for 12 query heads per KV head; Qwen4-35B-A3B has 8, so the call is declined at run time and the usual attention runs.
+- Memory is the limit: the experts need about 19 GiB of RAM, and an 8 GB card (GTX 1070) or a 5 GB card (Quadro P2200) holds few of them. Expect a slow, CPU-bound run. Several cards can share the model with `--gpus`; this was not tried.
+- Please report the card, the driver, the toolkit, whether the first answer is right and the speed.
+
 ## Measured
 
 > **Measured on:** RTX 5060 Ti 16 GB, 6 cores, short runs by hand, not a benchmark.
