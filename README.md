@@ -36,6 +36,34 @@ This is a fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) (0.2.16)
 
 Steps, config, numbers and limits: **[docs/QWEN4_RTX50.md](docs/QWEN4_RTX50.md)**.
 
+### Which cards
+
+| Card | Engine preset | Status |
+| --- | --- | --- |
+| RTX 50 series (`sm_120`), tested on an RTX 5060 Ti 16 GB | `q4lite-sm120` (CUDA 13) | Runs: text and pictures, checked by hand. |
+| GTX 10 series (`sm_61`: GTX 1070, Quadro P2200, ...) | `q4lite-sm61` (CUDA 12.x) | **Built on Windows with CUDA 12.9.1; not run on a GTX card yet.** Expect it to be slow: the experts need about 19 GiB of RAM and an 8 GB or 5 GB card holds few of them. |
+| Other NVIDIA cards | change `CMAKE_CUDA_ARCHITECTURES` in the preset | Not tried. |
+
+### Build it yourself (Windows or Linux)
+
+No binaries are published in this repository: they are 60 to 500 MB with the cuBLAS libraries, which is over what git takes. Build from source:
+
+```sh
+git clone https://github.com/takuya-sawa/Strata_QWEN4_Gennma4.git
+cd Strata_QWEN4_Gennma4/engine
+# RTX 50 (CUDA 13):
+cmake --preset q4lite-sm120 && cmake --build --preset q4lite-sm120
+# GTX 10 (CUDA 12.x; point at your 12.x toolkit, CUDA 13 cannot compile for Pascal):
+cmake --preset q4lite-sm61 -DCMAKE_CUDA_COMPILER=/usr/local/cuda-12.9/bin/nvcc -DCUDAToolkit_ROOT=/usr/local/cuda-12.9
+cmake --build --preset q4lite-sm61
+```
+
+The engine lands in `build-q4lite-sm120/` or `build-q4lite-sm61/`. On Windows run this from an x64 Native Tools prompt. For a GTX card build the picture reader without CUDA (`-DSTRATA_VISION_CUDA=OFF`, it then reads on the CPU). The CUDA 12 build needs `cudart` and `cublas` of the same toolkit next to `strata.exe`. The model files are not in this repository; the guide shows how to get and convert them.
+
+### Reports wanted
+
+Nobody has run the `sm_61` build yet. If you do, please open an issue with the card, the driver, the CUDA toolkit, whether the first answer is right, and the speed.
+
 The installers and releases linked below are the upstream project's. They do not carry these changes; build from this source as the guide says.
 
 ## Models
