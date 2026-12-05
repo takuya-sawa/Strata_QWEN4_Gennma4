@@ -1,0 +1,126 @@
+# Qwen4-35B-A3B (Q4) on an RTX 50 card, with pictures
+
+This page shows how this fork runs [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) (Unsloth `UD-Q4_K_M`) with Strata on an NVIDIA RTX 50 series card (compute capability 12.0, `sm_120`), and how pictures work.
+
+It was run on an RTX 5060 Ti 16 GB, 47.9 GB RAM, 6 physical cores, Windows 11, CUDA 13.1, Strata source 0.2.16 (engine 0.1.62).
+
+## What is different from the released Strata
+
+| Need | Why | Where |
+| --- | --- | --- |
+| An `sm_120` engine for the `q4_lite` shape | The shape engine that ships with a build can lack code for your card (`no kernel image is available ... (sm_120)`). | CMake preset `q4lite-sm120` in [`engine/CMakePresets.json`](../engine/CMakePresets.json) |
+| Split tensors | Unsloth's Qwen4 GGUF merges tensors the engine reads one by one. | [`terminal/tools/qwen4_unfuse.py`](../terminal/tools/qwen4_unfuse.py) (already in Strata) |
+| A server that reads the Qwen4 chat template | The template has a `{% generation %}` block. Plain Jinja refuses it. | `_GenerationTag` in [`terminal/serve/frontend.py`](../terminal/serve/frontend.py) |
+| Strata 0.2.16 `strata.py` | Control 0.2.13 does not know the `qwen4` text-splitting rule. | run `terminal/strata.py` from this checkout |
+| The 0.2.16 picture reader, built for `sm_120` | The reader in engine 0.1.59 loads the text model's vocabulary and stops at `qwen4`. The 0.2.16 reader does not read the text model. | [`terminal/tools/vision`](../terminal/tools/vision) |
+
+## 1. Get the files
+
+```text
+unsloth/Qwen4-35B-A3B-GGUF
+  UD-Q4_K_M/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf   (2 shards, 35.2 GB together)
+  mmproj-F16.gguf                                                      (899,283,200 bytes, for pictures)
+```
+
+Check the SHA-256 of every file against the values on Hugging Face. Keep them under `models/`; that folder is not in git.
+
+## 2. Convert and pack
+
+You need about 23 GB of free disk for the converted GGUF. The original shards stay as they are.
+
+```powershell
+python terminal\tools\qwen4_unfuse.py --src <shard 1> --out models\qwen4-q4km-unfused.gguf
+python terminal\tools\iq_pack.py --gguf models\qwen4-q4km-unfused.gguf --out models\qwen4-q4km-pack --compat-bf16
+```
+
+`--compat-bf16` rounds some small projections to BF16: 384 tensors, 81 exact, 303 rounded, largest error 0.00781. The experts and the n-gram table in shard 2 are not changed.
+
+The shipped expert profile is for another shape (48 x 512). Make a neutral 40 x 256 one in the pack folder:
+
+```python
+import sys; sys.path[:0] = ["terminal", "terminal/tools"]
+from pathlib import Path
+from gguf_reader import GGUFFile
+from strata_control.setup_config import neutral_profile_if_other_shape
+print(neutral_profile_if_other_shape(Path("<Control>/data/expert-profile.bin"), "models/qwen4-q4km-unfused.gguf",
+                                     Path("models/qwen4-q4km-pack"), GGUFFile))
+```
+
+## 3. Build the engine and the picture reader
+
+Open an **x64 Native Tools** prompt for Visual Studio (a toolset with a working `cl.exe`). CUDA 12.8 or newer, CMake and Ninja must be on `PATH`.
+
+```powershell
+cd engine
+cmake --preset q4lite-sm120
+cmake --build --preset q4lite-sm120          # -> build-q4lite-sm120\strata.exe
+cd ..
+cmake -G Ninja -S terminal\tools\vision -B build-vision-sm120 -DCMAKE_BUILD_TYPE=Release -DSTRATA_VISION_CUDA=ON -DSTRATA_PORTABLE=ON "-DCMAKE_CUDA_ARCHITECTURES=120-real;120-virtual"
+cmake --build build-vision-sm120 --target strata-vision
+```
+
+Copy `cublas64_13.dll` and `cublasLt64_13.dll` from the CUDA `bin\x64` folder next to `build-vision-sm120\bin\strata-vision.exe`.
+
+`strata.exe --geometry` must print `q4_lite`, and `cuobjdump --list-elf strata.exe` must list `sm_120`.
+
+## 4. Run config and server
+
+Save as `models/qwen4-q4km-run.json` (this path is ignored by git; change the paths to yours):
+
+```json
+{
+ "exe": "C:\\Strata\\build-q4lite-sm120\\strata.exe",
+ "args": [
+  "--pack", "C:\\Strata\\models\\qwen4-q4km-pack",
+  "--native", "C:\\Strata\\models\\qwen4-q4km-unfused.gguf",
+  "--ple-gguf", "<shard 2 of the original download>",
+  "--expert-profile", "C:\\Strata\\models\\qwen4-q4km-pack\\expert-profile-40x256.bin",
+  "--expert-cache", "auto", "--prefill", "auto", "--spec", "4", "--spec-min-p", "0.5",
+  "--max-context", "32768", "--kv", "int8"
+ ],
+ "cwd": "C:\\Strata",
+ "tokenizer": "C:\\Strata\\models\\qwen4-q4km-pack\\tokenizer",
+ "model_name": "qwen4-35b-a3b-ud-q4_k_m",
+ "log": "C:\\Strata\\models\\qwen4-q4km-engine.log",
+ "lib_dirs": [], "port": 18600, "backend": "cuda",
+ "mtp": false, "drafting": "off",
+ "vision": {
+  "exe": "C:\\Strata\\build-vision-sm120\\bin\\strata-vision.exe",
+  "mmproj": "<models>\\mmproj-F16.gguf",
+  "model": "<shard 1 of the original download>",
+  "gpu": false, "max_tokens": 300, "threads": 6
+ }
+}
+```
+
+Start it from this checkout (not the installed Control):
+
+```powershell
+cd terminal
+python strata.py serve --profile ..\models\qwen4-q4km-run.json --host 127.0.0.1 --port 18600
+```
+
+The first start takes one to three minutes while the experts load; the PC can be slow for that time. `GET /health` shows `"images": true` when the picture reader is up. The server listens on `127.0.0.1` only. The API is the OpenAI one (`/v1/chat/completions`, `image_url` parts with `data:` URLs).
+
+`"gpu": true` in `vision` runs the picture reader on the card instead of the CPU. It is faster and takes about 0.9 GiB of VRAM from the expert cache.
+
+## Measured
+
+> **Measured on:** RTX 5060 Ti 16 GB, 6 cores, short runs by hand, not a benchmark.
+
+| Test | Result |
+| --- | --- |
+| Engine, 3-token prompt, 8 new tokens, `--spec 4` | 27.8 tok/s decode |
+| Chat, one short Japanese question (145 new tokens, with reasoning) | 2.7 s |
+| Picture reader, 640x400 (260 tokens) | CPU, 6 threads: 3.7 s. GPU: 49 ms, 907 MiB VRAM |
+| Chat with one 640x400 picture | 7.2 s |
+| Same conversation, follow-up question | 3.0 s; the 306 prompt tokens of the picture came from the cache |
+
+Pictures checked by hand: shapes and colours, Japanese text and amounts, a bar chart's colours, a 1024x1024 picture, two pictures in one request, a follow-up that used a number read from the picture. All were right. Only synthetic pictures were tried.
+
+## Limits
+
+- The MTP draft block is dropped in the converted file (`mtp: false`), so no draft tokens.
+- The rounded projections (`--compat-bf16`) were not compared with an unrounded run.
+- Only `UD-Q4_K_M` and an RTX 5060 Ti were run. No long-context, parallel-request or long-running test was done.
+- The converted file and the pack are about 24 GB; the original shards are another 35 GB.
