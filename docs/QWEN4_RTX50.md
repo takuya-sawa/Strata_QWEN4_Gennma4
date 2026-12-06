@@ -104,9 +104,9 @@ The first start takes one to three minutes while the experts load; the PC can be
 
 `"gpu": true` in `vision` runs the picture reader on the card instead of the CPU. It is faster and takes about 0.9 GiB of VRAM from the expert cache.
 
-## GTX 10 series (Pascal, `sm_61`): build preset only, not run yet
+## GTX 10 series (Pascal, `sm_61`): GTX 1070 text test
 
-Strata's older-card support ([OLDER_GPUS.md](OLDER_GPUS.md)) covers Pascal with a CUDA 12.x engine built with `STRATA_EXPERIMENTAL_SM60=ON`; CUDA 13 cannot compile for it. This fork adds the preset `q4lite-sm61` for the `q4_lite` shape. **It was built (CUDA 12.9.1, Windows) but has not been run on a GTX 10 card.** Nothing here is measured on Pascal.
+Strata's older-card support ([OLDER_GPUS.md](OLDER_GPUS.md)) covers Pascal with a CUDA 12.x engine built with `STRATA_EXPERIMENTAL_SM60=ON`; CUDA 13 cannot compile for it. The `q4lite-sm61` shape was tested for text on one GTX 1070 under Linux. Other GTX cards and picture input have not been tested.
 
 ```sh
 # Linux; on Windows use an x64 Native Tools prompt and a CUDA 12.x toolkit
@@ -118,8 +118,22 @@ cmake --build --preset q4lite-sm61            # -> build-q4lite-sm61/strata
 - `strata --geometry` must print `q4_lite`. The engine needs the CUDA 12 runtime and cuBLAS beside it (`cudart64_12`, `cublas64_12`, `cublasLt64_12` on Windows).
 - Build the picture reader without CUDA for these cards: `-DSTRATA_VISION_CUDA=OFF` in the `terminal/tools/vision` command of step 3. It reads pictures on the CPU and needs no CUDA DLLs.
 - `qsa_pattn.cu` no longer stops the build for a shape other than Flash-Next's. That kernel (`STRATA_PATTN_SM60=1`, off by default) is for 12 query heads per KV head; Qwen4-35B-A3B has 8, so the call is declined at run time and the usual attention runs.
-- Memory is the limit: the experts need about 19 GiB of RAM, and an 8 GB card (GTX 1070) or a 5 GB card (Quadro P2200) holds few of them. Expect a slow, CPU-bound run. Several cards can share the model with `--gpus`; this was not tried.
-- Please report the card, the driver, the toolkit, whether the first answer is right and the speed.
+- The experts occupy about 19 GiB. With `--mmap-experts`, the engine reads them from the GGUF using the OS file cache instead of keeping a full pinned copy in RAM. On a small GPU and 16 GB RAM, expect substantial disk reads and slow responses.
+- Several cards can share the model with `--gpus`; this was not tried. More reports with the card, driver, toolkit, answer and speed are welcome.
+
+### GTX 1070 results
+
+> **Measured on:** GTX 1070 8 GiB, Intel Core i7-6700 (4 cores), 15.6 GiB RAM, SATA SSD, Ubuntu 24.04.4 LTS, NVIDIA driver 580.178.04 and CUDA toolkit 12.4.99. Source commit `dc1ed4b`, engine 0.1.62, Unsloth `UD-Q4_K_M`. These are individual runs, not a benchmark.
+
+The Linux engine was built with the `q4lite-sm61` preset's options and Unix Makefiles. The converted model and neutral 40 x 256 profile were used with `--mmap-experts --ple-io direct --expert-cache auto --prefill auto --spec 4 --max-context 131072 --kv int8`; the MTP block was not used. At startup, 1,274 experts occupied 2.33 GiB of VRAM. Image input was off.
+
+| Test | Result |
+| --- | --- |
+| Short Japanese question, "1+1", thinking disabled | Correct answer `2`; 33 prompt tokens at 4.7 tok/s and 2 output tokens at 4.6 tok/s. |
+| Fresh 424-token prompt, 32 output tokens | Prompt 17.1 tok/s; output 4.1 tok/s. |
+| Conversation with 111,711 prompt tokens, including 110,521 reused | 1,190 new prompt tokens at 40.9 tok/s; 3,157 output tokens at 4.1 tok/s. |
+
+Prompt rates count only newly processed tokens, not the reused prefix. The long-conversation numbers come from the engine log, not a controlled benchmark; correctness over the full context was not checked. A 131,072-token limit was configured, but a full 131,072-token prompt, parallel requests and image input were not tested. Speed varies with cache hits, disk activity and prompt length.
 
 ## Measured
 
@@ -137,7 +151,7 @@ Pictures checked by hand: shapes and colours, Japanese text and amounts, a bar c
 
 ## Limits
 
-- The MTP draft block is dropped in the converted file (`mtp: false`), so no draft tokens.
+- The MTP draft block is dropped in the converted file (`mtp: false`); suffix-based speculative drafts can still be used.
 - The rounded projections (`--compat-bf16`) were not compared with an unrounded run.
-- Only `UD-Q4_K_M` and an RTX 5060 Ti were run. No long-context, parallel-request or long-running test was done.
+- Only `UD-Q4_K_M` was run. Long-conversation correctness, parallel requests and image input on GTX 1070 were not tested.
 - The converted file and the pack are about 24 GB; the original shards are another 35 GB.

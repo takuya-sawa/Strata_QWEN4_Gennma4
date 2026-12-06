@@ -27,12 +27,12 @@
 
 ## This fork: Qwen4-35B-A3B with pictures on RTX 50
 
-This is a fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) (0.2.16) that runs **[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) Unsloth `UD-Q4_K_M`** on an **NVIDIA RTX 50 series card** (`sm_120`). It was run on an RTX 5060 Ti 16 GB.
+This is a fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) (0.2.16) that runs **[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) Unsloth `UD-Q4_K_M`**. Text and pictures were tried on an RTX 5060 Ti 16 GB; text was also tried on a GTX 1070 8 GB.
 
 - **Pictures work.** Unsloth's `mmproj-F16.gguf` (Qwen3-VL merger, 27-layer ViT) is read by Strata's own picture reader, built for `sm_120`. On the CPU it needs no VRAM. Checked by hand with shapes, Japanese text and amounts, a bar chart, a 1024x1024 picture, two pictures in one request and a follow-up question on the same picture.
 - **Text works** through the OpenAI-compatible API on `127.0.0.1`, with the model's reasoning and Japanese answers.
-- **What was added:** the CMake presets `q4lite-sm120` (the `q4_lite` shape engine for `sm_120`) and `q4lite-sm61` (GTX 10 series, **built but not run yet**), a `{% generation %}` tag in the server's chat-template reader, which Qwen4's template needs, and a build fix so the Pascal attention kernel does not stop other shapes.
-- **Limits:** the MTP draft block is dropped, a few small projections are rounded to BF16, only `UD-Q4_K_M` on one card was run, and only synthetic pictures were tried.
+- **What was added:** the CMake presets `q4lite-sm120` (the `q4_lite` shape engine for `sm_120`) and `q4lite-sm61` (GTX 10 series), a `{% generation %}` tag in the server's chat-template reader, which Qwen4's template needs, and a build fix so the Pascal attention kernel does not stop other shapes.
+- **Limits:** the MTP draft block is dropped, a few small projections are rounded to BF16, only `UD-Q4_K_M` was run, and only synthetic pictures were tried. Pictures were not tested on the GTX 1070.
 
 Steps, config, numbers and limits: **[docs/QWEN4_RTX50.md](docs/QWEN4_RTX50.md)**.
 
@@ -41,7 +41,7 @@ Steps, config, numbers and limits: **[docs/QWEN4_RTX50.md](docs/QWEN4_RTX50.md)*
 | Card | Engine preset | Status |
 | --- | --- | --- |
 | RTX 50 series (`sm_120`), tested on an RTX 5060 Ti 16 GB | `q4lite-sm120` (CUDA 13) | Runs: text and pictures, checked by hand. |
-| GTX 10 series (`sm_61`: GTX 1070, Quadro P2200, ...) | `q4lite-sm61` (CUDA 12.x) | **Built on Windows with CUDA 12.9.1; not run on a GTX card yet.** Expect it to be slow: the experts need about 19 GiB of RAM and an 8 GB or 5 GB card holds few of them. |
+| GTX 10 series (`sm_61`: GTX 1070, Quadro P2200, ...) | `q4lite-sm61` (CUDA 12.x) | Text tested on a GTX 1070 8 GB with 16 GB RAM and mapped experts; slow, with disk reads. Other cards and pictures not tested. |
 | Other NVIDIA cards | change `CMAKE_CUDA_ARCHITECTURES` in the preset | Not tried. |
 
 ### Build it yourself (Windows or Linux)
@@ -62,7 +62,7 @@ The engine lands in `build-q4lite-sm120/` or `build-q4lite-sm61/`. On Windows ru
 
 ### Reports wanted
 
-Nobody has run the `sm_61` build yet. If you do, please open an issue with the card, the driver, the CUDA toolkit, whether the first answer is right, and the speed.
+More `sm_61` reports are welcome. Please include the card, driver, CUDA toolkit, whether the answer is right, and the speed.
 
 The installers and releases linked below are the upstream project's. They do not carry these changes; build from this source as the guide says.
 
