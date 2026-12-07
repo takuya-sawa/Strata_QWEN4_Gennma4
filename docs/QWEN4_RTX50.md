@@ -104,6 +104,18 @@ The first start takes one to three minutes while the experts load; the PC can be
 
 `"gpu": true` in `vision` runs the picture reader on the card instead of the CPU. It is faster and takes about 0.9 GiB of VRAM from the expert cache.
 
+### Optional Qwen4 MTP
+
+The converted main GGUF does not contain MTP. To use the Qwen4 MTP layer, download `mtp-Qwen4-35B-A3B-Q8_0.gguf` from [ggml-org/Qwen4-35B-A3B-GGUF](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF), verify its SHA-256 against the publisher, and convert the sidecar separately:
+
+```powershell
+python terminal\tools\mtp_qwen4_rt.py --gguf models\mtp-Qwen4-35B-A3B-Q8_0.gguf --out models\qwen4-mtp-rt
+```
+
+In the run config, set `"mtp": true` and `"drafting": "mtp"` and add `"--mtp", "C:\\Strata\\models\\qwen4-mtp-rt", "--mtp-hnorm", "stream"` to `args`. The original Unsloth GGUF files and the existing model pack stay in place. The example uses the full model vocabulary for drafting, without a separate `draft_vocab.bin`.
+
+On the RTX 5060 Ti, one 128-token English request decoded at 63.1 tok/s without MTP and 68.0 tok/s with MTP. The MTP run accepted 61 of 88 drafts, including 4 suffix drafts. These are short individual runs, not a general speed guarantee. A Japanese text request and one synthetic red-and-green picture also worked with MTP. The engine warned that VRAM was low; long-context and extended use were not tested.
+
 ## GTX 10 series (Pascal, `sm_61`): GTX 1070 text test
 
 Strata's older-card support ([OLDER_GPUS.md](OLDER_GPUS.md)) covers Pascal with a CUDA 12.x engine built with `STRATA_EXPERIMENTAL_SM60=ON`; CUDA 13 cannot compile for it. The `q4lite-sm61` shape was tested for text on one GTX 1070 under Linux. Other GTX cards and picture input have not been tested.
@@ -151,7 +163,7 @@ Pictures checked by hand: shapes and colours, Japanese text and amounts, a bar c
 
 ## Limits
 
-- The MTP draft block is dropped in the converted file (`mtp: false`); suffix-based speculative drafts can still be used.
+- The MTP draft block is dropped in the converted file (`mtp: false`); suffix-based speculative drafts can still be used, and the optional MTP setup above needs a separate sidecar.
 - The rounded projections (`--compat-bf16`) were not compared with an unrounded run.
 - Only `UD-Q4_K_M` was run. Long-conversation correctness, parallel requests and image input on GTX 1070 were not tested.
 - The converted file and the pack are about 24 GB; the original shards are another 35 GB.
