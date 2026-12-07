@@ -147,6 +147,8 @@ The Linux engine was built with the `q4lite-sm61` preset's options and Unix Make
 
 Prompt rates count only newly processed tokens, not the reused prefix. The long-conversation numbers come from the engine log, not a controlled benchmark; correctness over the full context was not checked. A 131,072-token limit was configured, but a full 131,072-token prompt, parallel requests and image input were not tested. Speed varies with cache hits, disk activity and prompt length.
 
+A later client-side sweep on the same kind of machine (engine 0.1.62, MTP sidecar on, prompt lengths 1.5K–46K, three clients at once) is in [bench-results/2026-12-07-community-gtx-1070-qwen4](bench-results/2026-12-07-community-gtx-1070-qwen4/README.md): decode about 3.3–6.2 tok/s, fresh prompt 49 → 280 tok/s as the prompt grows.
+
 ## Measured
 
 > **Measured on:** RTX 5060 Ti 16 GB, 6 cores, short runs by hand, not a benchmark.
